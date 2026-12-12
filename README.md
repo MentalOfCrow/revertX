@@ -1,6 +1,23 @@
 # RevertX
 
+[![PyPI version](https://img.shields.io/pypi/v/revertx)](https://pypi.org/project/revertx/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![Tests](https://img.shields.io/badge/tests-88%20passing-brightgreen.svg)](#verification)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 **Deterministic Execution Safety, Policy Enforcement, and Recovery Layer for AI Agents.**
+
+> **The undo button for AI agents that touch production.**
+
+## Why RevertX exists
+
+An AI agent with write access doesn't ask permission — and it doesn't keep receipts.
+Prompts can ask a model to be careful; they cannot guarantee it.
+
+RevertX makes agent writes **deterministic, policy-checked, and reversible**: pre-state
+snapshots taken *outside* the model's context, fail-closed tool classification,
+concurrency-safe rollback, and crash-safe recovery — no second LLM guessing whether
+the first one "hallucinated."
 
 > **Release Status (`v0.2.0`):** **SQLite verified locally; PostgreSQL dialect-tested, live-cluster beta.**
 >
@@ -118,6 +135,17 @@ Never commit `.env`.
 
 ---
 
+## Roadmap
+
+- [ ] **PostgreSQL live-cluster end-to-end validation** — the SQLite path is fully
+  verified; Postgres is dialect-tested only. If you run agents against Postgres,
+  [I'd like you to try to break it](https://github.com/NANDA072007/revertX/issues).
+- [ ] More MCP server presets in `policies/policy.yaml`
+- [ ] OpenTelemetry export for approval/rollback events
+- [ ] Machine-readable shadow-mode output (`--json`) for CI gates
+
+---
+
 ## Verification
 
 ```powershell
@@ -126,3 +154,11 @@ uv run mypy src/
 uv run pytest -v
 uv build
 ```
+
+---
+
+## Star this repo
+
+If RevertX saves you from even one bad agent run, drop a ⭐ on
+**[the repo](https://github.com/NANDA072007/revertX)** — it's the cheapest way
+to help this project get discovered.

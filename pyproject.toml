@@ -35,6 +35,12 @@ dependencies = [
 [project.scripts]
 revertx = "revertx.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/NANDA072007/revertX"
+Repository = "https://github.com/NANDA072007/revertX"
+Issues = "https://github.com/NANDA072007/revertX/issues"
+Changelog = "https://github.com/NANDA072007/revertX/blob/main/CHANGELOG.md"
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
