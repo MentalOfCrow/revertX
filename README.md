@@ -19,10 +19,10 @@ snapshots taken *outside* the model's context, fail-closed tool classification,
 concurrency-safe rollback, and crash-safe recovery — no second LLM guessing whether
 the first one "hallucinated."
 
-> **Release Status (`v0.2.0`):** **SQLite verified locally; PostgreSQL dialect-tested, live-cluster beta.**
+> **Release Status (`v0.2.0`):** **SQLite verified locally; PostgreSQL validated end-to-end against a live server; multi-node cluster beta.**
 >
-> **Verified scope:** All 88 automated unit, integration, adversarial security, and OS `kill -9` crash-recovery tests pass against local WAL-mode SQLite (`aiosqlite`), alongside FastMCP, FastAPI/HTMX, and clean-room wheel installation.
-> **PostgreSQL / live-cluster scope:** Async URL normalization, SQLAlchemy `postgresql+asyncpg` DDL compilation, dialect-guarded `SELECT ... FOR UPDATE` locking, and `asyncpg` engine construction are unit-tested; **end-to-end runtime execution against a live PostgreSQL server or multi-node cluster has not been run yet in local verification** and should be validated in staging before production rollout.
+> **Verified scope:** All 88 automated unit, integration, adversarial security, and OS `kill -9` crash-recovery tests pass against local WAL-mode SQLite (`aiosqlite`), alongside FastMCP, FastAPI/HTMX, and clean-room wheel installation — plus 5 opt-in end-to-end tests that run the full ledger runtime (raw DDL provisioning, OCC saga lifecycle, atomic rollback locks, `SELECT ... FOR UPDATE` run serialization, and crash-recovery sweeps) against a **live PostgreSQL 18 server** (`tests/test_postgres_e2e.py`, enabled via `REVERTX_TEST_PG_URL`).
+> **PostgreSQL / live-cluster scope:** Single-server end-to-end execution is validated (schema provisioning, OCC snapshots, row locking, FK-enforced rollback logs, and `recover_stranded_compensations()` all pass on a real server). **Multi-node cluster behavior (replication lag, failover, connection-pool churn) has not been run yet** and should be validated in staging before production rollout.
 
 RevertX sits strictly in the execution path between autonomous AI agents (MCP clients, LangGraph, CrewAI, or custom Python scripts) and live databases or external APIs:
 
@@ -137,8 +137,11 @@ Never commit `.env`.
 
 ## Roadmap
 
-- [ ] **PostgreSQL live-cluster end-to-end validation** — the SQLite path is fully
-  verified; Postgres is dialect-tested only. If you run agents against Postgres,
+- [x] **PostgreSQL live-server end-to-end validation** — schema, OCC saga
+  lifecycle, row locking, and crash-recovery sweeps now pass against a live
+  PostgreSQL 18 server (`tests/test_postgres_e2e.py`).
+- [ ] **PostgreSQL multi-node cluster validation** — replication lag, failover,
+  and pool churn are still untested. If you run agents against a cluster,
   [I'd like you to try to break it](https://github.com/NANDA072007/revertX/issues).
 - [ ] More MCP server presets in `policies/policy.yaml`
 - [ ] OpenTelemetry export for approval/rollback events
@@ -153,6 +156,13 @@ uv run ruff check .
 uv run mypy src/
 uv run pytest -v
 uv build
+```
+
+Optional live-PostgreSQL end-to-end suite (skipped when unset):
+
+```powershell
+$env:REVERTX_TEST_PG_URL = "postgresql+asyncpg://user:pass@127.0.0.1:5432/revertx_e2e"
+uv run pytest tests/test_postgres_e2e.py -v
 ```
 
 ---
