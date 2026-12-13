@@ -1,0 +1,78 @@
+# Worked example policy for GitHub MCP servers (github/github-mcp-server tool names).
+#
+# Why these contracts:
+#   Issue and PR writes are transactional because each has an idempotent
+#   compensator that closes/deletes the object it created or restores prior
+#   fields, so a failed saga can be rolled back deterministically.
+#   Repo deletion is irreversible because no idempotent compensator can
+#   reliably restore a deleted repository, so it requires explicit human
+#   approval and is never auto-undone.
+#   Lookup tools are read_only because they never mutate state.
+#
+# The `compensator` value must match a handler registered with the engine
+# (register_compensator / compensator_handlers) at runtime. Unlisted tools fail
+# closed. Copy this file to policies/policy.yaml and adapt names to your setup.
+
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+
+tools:
+  # Read-only lookups: no snapshot, no approval.
+  get_issue:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  list_issues:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  # Transactional: compensator closes/deletes the newly created issue.
+  create_issue:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_issue
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator restores the issue's prior fields.
+  update_issue:
+    recovery_contract: transactional
+    compensator: restore_issue
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator closes/deletes the newly created PR.
+  create_pull_request:
+    recovery_contract: transactional
+    operation_type: create
+    compensator: delete_pull_request
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Transactional: compensator restores the PR's prior fields.
+  update_pull_request:
+    recovery_contract: transactional
+    compensator: restore_pull_request
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Irreversible: mandatory human approval, no auto-undo.
+  delete_repo:
+    recovery_contract: irreversible
+    operation_type: delete
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false

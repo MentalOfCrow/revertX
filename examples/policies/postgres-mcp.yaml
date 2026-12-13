@@ -1,0 +1,71 @@
+# Worked example policy for a PostgreSQL MCP server (e.g. postgres-mcp).
+#
+# Why these contracts:
+#   SELECTs are read_only because they never mutate rows, so no pre-state
+#   snapshot or approval is needed (they also work in shadow mode).
+#   Migrations are unsupported because schema/DDL changes cannot be reliably
+#   auto-undone; they are blocked and routed to human approval instead of
+#   pretending a compensator exists.
+#   Row writes are compensatable because a registered inverse write can restore
+#   the captured pre-state rows, with readback verification after compensation.
+#
+# The `compensator` value must match a handler registered with the engine
+# (register_compensator / compensator_handlers) at runtime. Unlisted tools fail
+# closed. Copy this file to policies/policy.yaml and adapt names to your setup.
+
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+  max_amount_per_window: 5000.0
+  max_amount_per_run: 2500.0
+
+tools:
+  # Read-only: SELECT queries and schema introspection.
+  execute_select:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  list_tables:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  # Unsupported: DDL/migrations always require human approval, never auto-undone.
+  apply_migration:
+    recovery_contract: unsupported
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false
+
+  # Compensatable: compensator deletes inserted rows by their captured ids.
+  insert_rows:
+    recovery_contract: compensatable
+    operation_type: create
+    compensator: delete_rows_by_id
+    max_rows_per_call: 5
+    verification:
+      required: true
+
+  # Compensatable: compensator restores captured pre-update row values.
+  update_rows:
+    recovery_contract: compensatable
+    compensator: restore_rows
+    max_rows_per_call: 5
+    verification:
+      required: true
+
+  # Compensatable: compensator re-inserts the captured pre-delete rows.
+  delete_rows:
+    recovery_contract: compensatable
+    operation_type: delete
+    compensator: restore_rows
+    max_rows_per_call: 5
+    verification:
+      required: true

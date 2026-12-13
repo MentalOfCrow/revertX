@@ -1,0 +1,77 @@
+# Worked example policy for a filesystem MCP server (modelcontextprotocol/filesystem).
+#
+# Why these contracts:
+#   Reads are read_only because listing and reading files never mutate the
+#   filesystem, so no pre-state snapshot or approval is needed.
+#   Writes (create/edit/move) are compensatable because a registered compensator
+#   can restore captured prior content or location, with readback verification.
+#   rm/delete is irreversible because removed content cannot be reliably restored
+#   by an idempotent compensator, so it requires explicit human approval and is
+#   never auto-undone.
+#
+# The `compensator` value must match a handler registered with the engine
+# (register_compensator / compensator_handlers) at runtime. Unlisted tools fail
+# closed. Copy this file to policies/policy.yaml and adapt names to your setup.
+
+version: 1
+fail_closed: true
+default_approval_timeout_seconds: 120
+
+blast_radius:
+  window_seconds: 60
+  max_writes_per_window: 5
+  max_rows_per_window: 5
+
+tools:
+  # Read-only: reading file contents does not mutate the filesystem.
+  read_file:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  list_directory:
+    recovery_contract: read_only
+    verification:
+      required: false
+
+  # Compensatable: compensator restores prior content or removes a new file.
+  write_file:
+    recovery_contract: compensatable
+    compensator: restore_file
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Compensatable: compensator restores the file's prior content.
+  edit_file:
+    recovery_contract: compensatable
+    compensator: restore_file
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Compensatable: compensator moves the file back to its captured location.
+  move_file:
+    recovery_contract: compensatable
+    compensator: restore_file_location
+    max_rows_per_call: 1
+    verification:
+      required: true
+
+  # Irreversible: rm and delete_file are aliases across server versions; both
+  # require human approval and have no auto-undo.
+  delete_file:
+    recovery_contract: irreversible
+    operation_type: delete
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false
+
+  rm:
+    recovery_contract: irreversible
+    operation_type: delete
+    require_approval: true
+    max_rows_per_call: 1
+    verification:
+      required: false

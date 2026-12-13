@@ -107,6 +107,28 @@ When published to PyPI, run zero-install via `uvx revertx` or install via `pip i
 
 ---
 
+## Example Policies
+
+Copy a worked example into `policies/policy.yaml` (or pass its path with
+`--path` / `REVERTX_POLICY_PATH`) and adapt the tool names to your setup. Each
+example classifies every tool explicitly, so unlisted tools still fail closed.
+The `compensator` values are names of handlers you register at runtime; see the
+header comment in each file for the contract rationale.
+
+| MCP toolset | Example policy | Contracts at a glance |
+| --- | --- | --- |
+| GitHub (issues and PRs) | [`examples/policies/github-mcp.yaml`](examples/policies/github-mcp.yaml) | Issue/PR writes `transactional`; repo deletion `irreversible` |
+| PostgreSQL | [`examples/policies/postgres-mcp.yaml`](examples/policies/postgres-mcp.yaml) | `SELECT` `read_only`; migrations `unsupported`; row writes `compensatable` |
+| Filesystem | [`examples/policies/filesystem-mcp.yaml`](examples/policies/filesystem-mcp.yaml) | Reads `read_only`; writes `compensatable`; `rm` `irreversible` |
+
+Validate any of them with, for example:
+
+```powershell
+uv run revertx check-policy --path examples/policies/github-mcp.yaml
+```
+
+---
+
 ## Python `@protect` SDK Quickstart
 
 ```python
