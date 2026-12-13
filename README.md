@@ -50,6 +50,39 @@ RevertX does **not** guess whether an LLM "hallucinated." It enforces **determin
 
 ---
 
+## Step ledger state machine
+
+The diagram shows step states. The startup sweep selects stranded runs and
+calls `rollback_run()` again. Within such a run, eligible steps resume from
+`EXECUTED`, `COMPENSATION_PENDING`, or `COMPENSATING`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: record intent
+    [*] --> PENDING_APPROVAL: record intent requiring approval
+    [*] --> BLOCKED: deny or fail pre-execution checks
+    PENDING --> EXECUTING: begin execution
+    PENDING_APPROVAL --> EXECUTING: approval verified
+    PENDING_APPROVAL --> BLOCKED: approval fails
+    EXECUTING --> EXECUTED: record successful effect
+    EXECUTING --> ZERO_EFFECT: no mutation detected
+    EXECUTING --> FAILED: execution or post-state capture fails
+    EXECUTING --> AMBIGUOUS_EXECUTION: execution times out
+    AMBIGUOUS_EXECUTION --> EXECUTED: reconciliation confirms effect
+
+    EXECUTED --> COMPENSATION_PENDING: rollback_run
+    COMPENSATION_PENDING --> COMPENSATING: begin compensation
+    COMPENSATION_PENDING --> COMPENSATION_FAILED: manual follow-up required
+    COMPENSATING --> COMPENSATING: recover_stranded_compensations resumes
+    COMPENSATING --> COMPENSATED: restore or recognize restored state
+    COMPENSATING --> COMPENSATION_FAILED: compensation fails
+    COMPENSATING --> ROLLBACK_CONFLICT: live state conflicts
+
+    [*] --> WOULD_EXECUTE: shadow preview permits
+    [*] --> WOULD_REQUIRE_APPROVAL: shadow preview requires approval
+    [*] --> WOULD_BLOCK: shadow preview blocks
+```
+
 ## Quickstart (`uv` / `uvx`)
 
 ```powershell
